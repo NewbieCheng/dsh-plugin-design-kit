@@ -1,0 +1,10 @@
+{
+  "name": "dsh-plugin-design-kit",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek Harness Web plugin design spec + reusable No996 workbench UI kit (with AI skill).",
+  "scripts": {
+    "test": "node --test tests/kit.test.mjs"
+  }
+}

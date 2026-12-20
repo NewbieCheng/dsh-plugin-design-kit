@@ -54,7 +54,8 @@ node <skillDir>/scripts/install-shared-ui.mjs .
 
 ```tsx
 import {
-  SHARED_CSS, PageShell, PageHeader, PageBody,
+  acquireSharedStyle,
+  PageShell, PageHeader, PageBody,
   Button, IconButton, Pressable, Select, SearchField, Input, TextArea,
   Segmented, MenuButton, Dialog, ConfirmDialog, SideSheet,
   StatsStrip, NavRow, Chip, Banner, EmptyState, Skeleton, SkeletonRows, InfoHelp,
@@ -63,13 +64,16 @@ import css from './styles.css' // 构建器按 text 载入
 
 // apply(ctx) 内注入（示例）
 ctx.effect(() => {
+  const releaseShared = acquireSharedStyle() // 全文档只装一份共享样式
   const style = document.createElement('style')
   style.setAttribute('data-plugin', 'no996-workbench-<name>')
-  style.textContent = SHARED_CSS + '\n' + css
+  style.textContent = css // 插件自有 CSS 追加在共享样式之后
   document.head.appendChild(style)
-  return () => { style.remove() }
+  return () => { style.remove(); releaseShared() }
 }, 'workbench-<name>: scoped styles')
 ```
+
+- **共享样式只装一份**：用 `acquireSharedStyle()`（引用计数，随 ctx.effect 释放），不要把 `SHARED_CSS` 拼进每个插件自己的 `<style>`。否则多个插件同时加载时，后注入的共享规则（如 `.wb-pressable { padding: 0 }`）会覆盖先注入插件的单类选择器（如 `.nwm-row` 的 padding），造成列表行挤在一起等跨插件样式冲突。插件自有 CSS 必须排在共享样式之后，才能可靠覆盖共享默认值。
 
 - 组件完整 props 见 `references/component-api.md`，页面配方见 `references/page-patterns.md`。
 
@@ -108,6 +112,7 @@ node <skillDir>/scripts/check-ui-contract.mjs --plugin plugins/workbench-<name>
 ## 硬性规则
 
 - 页面 TSX 中不得出现原生 `select/option/input/textarea/button` 标签，不得用 `createElement` 构造它们。
+- 共享样式只用 `acquireSharedStyle()` 注入一次；不得在每个插件里重复注入 `SHARED_CSS`。
 - 不写死颜色；不写 `.wb-header` / `.nkb-header` / 页脚（`nkb-footer`、版本号、数据根常驻条）等旧结构。
 - 不用 iframe；不引入新 npm 依赖；不改 DSH 核心或其他插件；Host 路由/协议保持兼容。
 - 浮层层级：官方 `Modal` 1000（共享 `Dialog` 通过 `.wb-dialog` 覆盖宽度）、`SideSheet` 1100、共享菜单/下拉 1300。

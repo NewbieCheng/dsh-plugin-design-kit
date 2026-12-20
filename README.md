@@ -38,20 +38,24 @@ node ~/.agents/skills/dsh-plugin-design-kit/scripts/install-shared-ui.mjs .
 
 ```tsx
 import {
-  SHARED_CSS, PageShell, PageHeader, PageBody,
+  acquireSharedStyle,
+  PageShell, PageHeader, PageBody,
   Button, IconButton, Pressable, Select, SearchField, Input, TextArea,
   Segmented, MenuButton, Dialog, ConfirmDialog, SideSheet,
   StatsStrip, NavRow, Chip, Banner, EmptyState, Skeleton, SkeletonRows, InfoHelp,
 } from '../../../../shared/workbench-ui/client/ui'
 
 ctx.effect(() => {
+  const releaseShared = acquireSharedStyle()
   const style = document.createElement('style')
   style.setAttribute('data-plugin', 'no996-workbench-<name>')
-  style.textContent = SHARED_CSS + '\n' + css
+  style.textContent = css
   document.head.appendChild(style)
-  return () => { style.remove() }
+  return () => { style.remove(); releaseShared() }
 }, 'workbench-<name>: scoped styles')
 ```
+
+> 共享样式由 `acquireSharedStyle()` 在文档中只注入一份并排在所有插件样式之前，避免多个插件各自注入 `SHARED_CSS` 时后加载者覆盖先加载插件的插件类规则（例如把 `.nwm-row` 的 padding 重置为 0）。
 
 ### 3. 检查 UI 契约
 
@@ -59,7 +63,7 @@ ctx.effect(() => {
 node ~/.agents/skills/dsh-plugin-design-kit/scripts/check-ui-contract.mjs --plugin plugins/workbench-<name>
 ```
 
-检查：页面 TSX 无原生表单控件/裸 button、无硬编码颜色、无旧页头/footer/iframe、无直接 import 官方 Button/Input/Modal/SegmentedControl、已安装并使用共享 `PageShell/PageHeader/PageBody/SHARED_CSS`。
+检查：页面 TSX 无原生表单控件/裸 button、无硬编码颜色、无旧页头/footer/iframe、无直接 import 官方 Button/Input/Modal/SegmentedControl、已安装并使用共享 `PageShell/PageHeader/PageBody` 与 `acquireSharedStyle`（不得重复注入 `SHARED_CSS`）。
 
 ## 仓库结构
 
@@ -90,7 +94,7 @@ tests/kit.test.mjs                  # 本仓库脚本自测（node --test）
 node --test tests/kit.test.mjs
 ```
 
-覆盖：安装脚本幂等/冲突保护、干净插件夹具通过检查、原生控件/硬编码颜色/footer/旧 header/iframe/官方控件 import 被检出、共享层缺失或过期被检出。
+覆盖：安装脚本幂等/冲突保护、干净插件夹具通过检查、原生控件/硬编码颜色/footer/旧 header/iframe/官方控件 import 被检出、共享层缺失或过期被检出、重复注入 `SHARED_CSS` 被检出。
 
 ## 设计要点（TL;DR）
 
@@ -98,6 +102,7 @@ node --test tests/kit.test.mjs
 - **满版**：头部与 1px 底边通栏、页面根 100% 宽高；删除居中窄框与底部版本/数据根页脚。
 - **自绘控件**：共享 `Select` 为 portal 自定义 listbox（单 chevron、键盘、Esc、外部点击），页面 TSX 不出现原生 `select/option/input/textarea/button`；官方 primitives 只用于图标、Tooltip、Checkbox、Switch、MarkdownText、ImageLightbox。
 - **令牌**：只用 `--wb-*` / `--dsw-alias-*` / `color-mix`，强调色消费宿主 `--dsw-alias-brand-primary`（品牌环境为 `#FF6400`，纯官方 host 跟随宿主默认主色）；主按钮前景用 `--dsw-alias-label-primary-foreground`。
+- **共享样式单例**：`acquireSharedStyle()` 在文档中只注入一份共享 `<style data-workbench-ui-shared>` 并排在所有插件 CSS 之前，引用计数随 `ctx.effect` 释放；禁止每个插件重复内联 `SHARED_CSS`（否则后挂载插件会覆盖先挂载插件的 `.nwm-row` 等单类规则）。
 - **验证**：静态契约 + 真实 Host 浏览器 E2E（页头高度/标题一致、无原生 select、抽屉/下拉/键盘、820 窄屏、深色、品牌模式、相对图片、右侧栏分屏、0 page/console errors）。
 
 ## 参考实现
@@ -105,7 +110,7 @@ node --test tests/kit.test.mjs
 本套规范在 `NewbieCheng/no996-workbench-web` 的 `plugins/workbench-memory` 与 `plugins/workbench-knowledge` 中落地：
 
 - 共享层：`shared/workbench-ui/client/{tokens.css,ui.tsx,api.ts}`（与本仓库 `assets/shared-workbench-ui/` 同源）
-- 规范：`docs/ui-v3-design-spec.md`（本仓库 `references/plugin-design-spec.md` 为更新后的完整版）
+- 规范：主仓库 `docs/ui-guidelines.md` 的「记忆与知识库（UI v3）」章节（本仓库 `references/plugin-design-spec.md` 为完整版）
 - 一致性 E2E：`tests/local/rework/ui-v3-design-parity.mjs`（支持 `UI_V3_BRAND=1` 验证品牌真实外观）
 - 静态契约：`tests/local/rework/ui-v3-design-contract.test.mjs`
 

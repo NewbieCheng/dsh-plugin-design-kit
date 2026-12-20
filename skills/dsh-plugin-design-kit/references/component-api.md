@@ -4,7 +4,7 @@
 
 ```tsx
 import {
-  SHARED_CSS,
+  acquireSharedStyle,
   PageShell, PageHeader, PageBody,
   Button, IconButton, Pressable, Segmented,
   SearchField, Input, TextArea, Select,
@@ -19,13 +19,25 @@ import {
 import css from './styles.css' // esbuild 以 text 方式载入
 
 ctx.effect(() => {
+  const releaseShared = acquireSharedStyle()
   const style = document.createElement('style')
   style.setAttribute('data-plugin', 'no996-workbench-<name>')
-  style.textContent = SHARED_CSS + '\n' + css
+  style.textContent = css
   document.head.appendChild(style)
-  return () => { style.remove() }
+  return () => { style.remove(); releaseShared() }
 }, 'workbench-<name>: scoped styles')
 ```
+
+### 共享样式生命周期
+
+```ts
+acquireSharedStyle(): () => void
+```
+
+- 在 `document.head` 维护唯一的 `<style data-workbench-ui-shared>`，内容为 `tokens.css`（`SHARED_CSS` 文本），引用计数挂在 DOM 节点上（`data-refs`），跨插件 bundle 共享。
+- 必须在追加插件自有 `<style data-plugin="...">` **之前**调用；这样共享默认规则永远排在所有插件 CSS 之前，插件类（如 `.nwm-row`）总能覆盖共享重置（如 `.wb-pressable { padding: 0 }`），与插件加载/挂载顺序无关。
+- `ctx.effect` 清理时调用返回的 release；引用归零时移除共享 `<style>`。`released` 保护确保重复调用安全。
+- `SHARED_CSS` 仍导出以兼容直接读取文本的场景，但**不要**把它再拼进每个插件的 style 里，否则会造成跨插件污染。
 
 > 所有共享类与令牌都在 `.wb-ui` 作用域下；portal 浮层会自动带 `.wb-ui`。不要写 `:root`/`body` 覆盖。
 

@@ -11,16 +11,17 @@ const here = dirname(fileURLToPath(import.meta.url))
 const kitSkillDir = resolve(here, '..', 'skills', 'dsh-plugin-design-kit')
 const assetsDir = join(kitSkillDir, 'assets', 'shared-workbench-ui')
 
-const validTsx = `import { SHARED_CSS, PageShell, PageHeader, PageBody, Button } from '../../../../shared/workbench-ui/client/ui'
+const validTsx = `import { acquireSharedStyle, PageShell, PageHeader, PageBody, Button } from '../../../../shared/workbench-ui/client/ui'
 import css from './styles.css'
 
 export function apply(ctx) {
   ctx.effect(() => {
+    const releaseShared = acquireSharedStyle()
     const style = document.createElement('style')
     style.setAttribute('data-plugin', 'no996-workbench-fixture')
-    style.textContent = SHARED_CSS + '\\n' + css
+    style.textContent = css
     document.head.appendChild(style)
-    return () => { style.remove() }
+    return () => { style.remove(); releaseShared() }
   }, 'fixture styles')
 }
 
@@ -105,9 +106,11 @@ test('check-ui-contract reports native controls, raw colors, footer, legacy head
   try {
     const clientDir = join(pluginDir, 'src', 'client')
     const original = await readFile(join(clientDir, 'index.tsx'), 'utf8')
-    const broken = `${original}
+const broken = `${original}
+import { SHARED_CSS } from '../../../../shared/workbench-ui/client/ui'
 import { Button as OfficialButton, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 export function Bad() {
+  const legacy = SHARED_CSS
   return (
     <div className="bad nkb-footer" style={{ color: '#00ff00' }}>
       <button type="button">raw button</button>
@@ -135,6 +138,7 @@ export function Bad() {
     assert.match(joined, /iframe is forbidden/)
     assert.match(joined, /hardcoded hex color is forbidden in plugin CSS/)
     assert.match(joined, /hardcoded rgb\/hsl color is forbidden in plugin CSS/)
+    assert.match(joined, /still reference SHARED_CSS/)
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   }

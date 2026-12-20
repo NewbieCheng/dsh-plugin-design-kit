@@ -20,7 +20,7 @@ node --experimental-strip-types --test tests/local/rework/<name>-ui.test.mjs
 - 插件 TSX 无原生 `<select>/<option>/<input>/<textarea>/<button>` 与 `createElement` 构造；
 - 不直接 import 官方 `Button`/`Input`/`Modal`/`SegmentedControl`（`SelectField` 等旧封装同样禁用）；
 - 插件 TSX/CSS 无写死颜色（hex/rgb/hsl）；
-- 使用共享层：`shared/workbench-ui/client/ui`、`SHARED_CSS`、`PageShell`、`PageHeader`、`PageBody`；
+- 使用共享层：`shared/workbench-ui/client/ui`、`acquireSharedStyle`、`PageShell`、`PageHeader`、`PageBody`；不得再每个插件内联 `SHARED_CSS`；
 - 无旧页头类（`.nkb-header`/`.wb-header`/`.nwm-page-head`）、无 footer（`nkb-footer`/`nwm-footer`）、无 iframe；
 - 可选：确认目标仓库 `shared/workbench-ui/client/ui.tsx` 存在（`--shared-dir` 或 `<repo>/shared/...`）。
 
@@ -106,6 +106,22 @@ await page.locator('.wb-select__menu [data-wb-option="preference"]').click()
 - 验证标题、关键字段钩子、Esc 关闭/焦点返回；保存后关闭抽屉并出现成功提示；失败不关闭。
 - `ConfirmDialog`/`Dialog`：验证 `open` 后 title/buttons；确认/取消回调；`confirmData` 点击。
 
+### 2.4 双插件共享样式验收（必做）
+
+同时安装/打开两个使用共享层的插件（例如记忆 + 知识库），然后断言插件自有类的关键间距没有被另一插件的共享 CSS 重置：
+
+```js
+const row = await page.evaluate(() => {
+  const el = document.querySelector('[data-workbench-memory-panel] .nwm-row')
+  const cs = getComputedStyle(el)
+  return { paddingTop: parseFloat(cs.paddingTop), paddingBottom: parseFloat(cs.paddingBottom), paddingLeft: parseFloat(cs.paddingLeft), gap: parseFloat(cs.gap) }
+})
+assert.ok(row.paddingTop >= 14 && row.paddingBottom >= 14, `row padding survives dual-plugin CSS: ${JSON.stringify(row)}`)
+assert.equal(await page.locator('style[data-workbench-ui-shared]').count(), 1, 'shared stylesheet is injected once')
+```
+
+单插件 E2E 无法发现 `.wb-pressable` 覆盖 `.nwm-row` 这类跨插件同级特异性冲突，必须有双插件断言。
+
 ### 2.5 深色 / 窄屏 / 品牌模式
 
 - 深色：`await page.emulateMedia({ colorScheme: 'dark' })`（或宿主主题切换），等待 ≥800ms；断言面板背景亮度下降（例如 `luminance(dark) < luminance(light)`），截图；确保主按钮前景可见（不会白底白字）。
@@ -135,6 +151,7 @@ await page.locator('.wb-select__menu [data-wb-option="preference"]').click()
 | 下拉在弹窗/抽屉被挡 | z-index 小于浮层 | 共享下拉/菜单 1300 > SideSheet 1100 > Modal 1000 |
 | Esc 同时关了菜单和抽屉 | 事件冒泡到根/抽屉监听 | 抽屉/根监听先判断 `[role="listbox"]`/`[role="menu"]` 或 `defaultPrevented` |
 | `data-*` 钩子测试找不到 | 官方 Switch/Checkbox 不透传 data | 钩子挂 wrapper；用 `[role="switch"]`/`input` 操作 |
+| 列表行/按钮在双插件环境里挤在一起、padding 变 0 | 每个插件都内联了一份 `SHARED_CSS`；后挂载插件的共享重置覆盖了先挂载插件的插件类 | 改用 `acquireSharedStyle()` 单例（排在插件 CSS 之前）；双插件 E2E 断言 computed padding 与共享 style 数量 |
 | 自绘 Select 选择后无变化 | 测试用了 `.selectOption()` | 改点击 trigger + `[data-wb-option="value"]`；同名 field 用容器限定 |
 | 窄屏页头高度不一致 | 两插件 actions 文案/数量导致额外折行，或自定义了 header | 统一 `PageHeader`；≤960px 次要按钮隐藏文字只留图标 |
 | 浏览器测试出现 503 | 品牌/业务服务未安装或数据根未配置 | 只容忍预期的 `/local/v1/*` 503；其余必须为 0 |

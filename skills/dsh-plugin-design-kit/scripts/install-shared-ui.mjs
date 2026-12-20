@@ -115,9 +115,9 @@ function formatReport(result) {
   } else if (result.actions.some((item) => item.action === 'copy' || item.action === 'overwrite')) {
     lines.push('')
     lines.push('Next steps:')
-    lines.push("  import { SHARED_CSS, PageShell, PageHeader, PageBody } from '../../../../shared/workbench-ui/client/ui'")
+    lines.push("  import { acquireSharedStyle, PageShell, PageHeader, PageBody } from '../../../../shared/workbench-ui/client/ui'")
     lines.push("  import css from './styles.css' // load as text in your build")
-    lines.push('  style.textContent = SHARED_CSS + "\\n" + css // inside ctx.effect(...) with a cleanup')
+    lines.push('  // inside ctx.effect: const releaseShared = acquireSharedStyle(); style.textContent = css; append style; cleanup: style.remove(); releaseShared()')
   }
   return lines.join('\n')
 }

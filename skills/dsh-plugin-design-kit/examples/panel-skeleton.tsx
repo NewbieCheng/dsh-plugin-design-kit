@@ -8,11 +8,12 @@
  *
  *   import css from './styles.css'
  *   ctx.effect(() => {
+ *     const releaseShared = acquireSharedStyle()
  *     const style = document.createElement('style')
  *     style.setAttribute('data-plugin', 'no996-workbench-<name>')
- *     style.textContent = SHARED_CSS + '\n' + css
+ *     style.textContent = css
  *     document.head.appendChild(style)
- *     return () => { style.remove() }
+ *     return () => { style.remove(); releaseShared() }
  *   }, 'workbench-<name>: scoped styles')
  */
 import { useMemo, useState } from 'react'

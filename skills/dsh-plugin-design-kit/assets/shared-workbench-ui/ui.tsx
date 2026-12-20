@@ -44,6 +44,43 @@ import sharedCss from './tokens.css'
 
 export const SHARED_CSS = sharedCss
 
+/**
+ * Keep exactly one copy of the shared stylesheet in the document, injected
+ * before every plugin-specific stylesheet. Multiple workbench plugins inject
+ * their own CSS at mount time; if each one also injected its own copy of
+ * SHARED_CSS, the last plugin's copy would override earlier plugins' rules
+ * whenever specificity ties (for example `.wb-pressable { padding: 0 }`
+ * overriding `.nwm-row { padding: ... }`). Acquire the shared sheet once,
+ * append the plugin stylesheet after it, and release on cleanup.
+ *
+ * Ref counting lives on the DOM node so it works across separately bundled
+ * copies of this module (one per plugin bundle).
+ */
+export function acquireSharedStyle(): () => void {
+  if (typeof document === 'undefined') return () => {}
+  const selector = 'style[data-workbench-ui-shared]'
+  let style = document.querySelector<HTMLStyleElement>(selector)
+  if (!style) {
+    style = document.createElement('style')
+    style.setAttribute('data-workbench-ui-shared', '')
+    style.setAttribute('data-plugin', 'shared-workbench-ui')
+    style.textContent = sharedCss
+    document.head.appendChild(style)
+  }
+  const refs = Number(style.getAttribute('data-refs') ?? '0') + 1
+  style.setAttribute('data-refs', String(refs))
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    const current = document.querySelector<HTMLStyleElement>(selector)
+    if (!current) return
+    const next = Math.max(0, Number(current.getAttribute('data-refs') ?? '1') - 1)
+    if (next <= 0) current.remove()
+    else current.setAttribute('data-refs', String(next))
+  }
+}
+
 export type Tone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger'
 export type DataAttrs = Record<string, string | number | boolean | undefined>
 

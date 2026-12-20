@@ -93,7 +93,7 @@
 
 ## 4. 共享控件规范
 
-所有组件从 `shared/workbench-ui/client/ui.tsx` 导入；样式由 `SHARED_CSS`（`tokens.css` 文本）注入插件自己的 `<style data-plugin="...">`，与插件 CSS 拼接，`ctx.effect` 清理时移除。完整 props 见 `references/component-api.md`。
+所有组件从 `shared/workbench-ui/client/ui.tsx` 导入；共享样式通过 `acquireSharedStyle()` 在文档中只注入一份（引用计数，排在所有插件自有 CSS 之前），`ctx.effect` 清理时释放；插件只把自己的 `<style data-plugin="...">` 追加在共享样式之后。**不要**每个插件各自拼接 `SHARED_CSS`，否则多个插件都挂载时，后注入的共享规则会覆盖先注入插件的单类选择器。完整 props 见 `references/component-api.md`。
 
 | 组件 | 关键规则 |
 |---|---|
@@ -245,3 +245,4 @@
 - 正文编辑保存后以服务端结果为准；CAS 冲突保留用户输入并提供可读提示。
 - 静态检查里的“无原生控件”只扫描页面 TSX（共享 `ui.tsx` 内部当然会渲染 input/button）；不要把共享实现或官方 primitives 误判为违规。
 - 不要把 `.verify/`、截图、临时脚本提交到产品仓库；本 skill 仓库的 `assets/mockups/` 是专门保留的锚点图。
+- **跨插件共享 CSS 冲突**：两个插件都内联 `SHARED_CSS` 时，后挂载插件的 `.wb-pressable { padding: 0 }` 等共享规则会覆盖先挂载插件的 `.nwm-row { padding: 18px ... }`（同特异性、后者在后），表现为列表行挤在一起、按钮/输入间距丢失。必须用 `acquireSharedStyle()` 单例；并在双插件 E2E 里断言关键插件类的 computed padding/gap 不为 0（单插件 E2E 发现不了这个回归）。

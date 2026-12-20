@@ -1,6 +1,6 @@
 # 页面配方（可直接改写的 TSX 片段）
 
-以下片段假设已导入共享层并注入 `SHARED_CSS`（见 `component-api.md`）。尖括号里的 `nwm` / `nkb` 前缀按插件替换；测试钩子按需保留或新增。
+以下片段假设已导入共享层并通过 `acquireSharedStyle()` 单例注入共享样式（见 `component-api.md`）；插件自有 CSS 追加在共享样式之后。尖括号里的 `nwm` / `nkb` 前缀按插件替换；测试钩子按需保留或新增。
 
 ## 1. 主面板骨架与页签
 
@@ -148,7 +148,7 @@ function Memories({ narrow, onBack }: { narrow: boolean; onBack: () => void }) {
 .nwm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: none; }
 .nwm-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 0; }
 .nwm-list { min-width: 0; min-height: 0; overflow: auto; border-right: 1px solid var(--wb-border); }
-.nwm-row { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 14px 16px 13px 18px; border-bottom: 1px solid var(--wb-border); transition: background .14s ease; }
+.nwm-row { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 18px 18px 17px 20px; border-bottom: 1px solid var(--wb-border); transition: background .14s ease; }
 .nwm-row:hover { background: var(--wb-hover); }
 .nwm-row.is-active { background: var(--wb-active); box-shadow: inset 3px 0 0 var(--wb-accent); }
 .nwm-detail { min-width: 0; min-height: 0; overflow: auto; padding: 18px 20px 28px; }

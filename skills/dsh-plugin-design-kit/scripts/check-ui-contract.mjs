@@ -10,7 +10,7 @@
  *  - no native select/option/input/textarea/button tags in client TSX
  *  - no direct imports of official Button/Input/Modal/SegmentedControl/SelectField
  *  - no hardcoded hex/rgb/hsl colors in plugin TSX/CSS
- *  - shared workbench UI layer is installed and used: SHARED_CSS + PageShell/PageHeader/PageBody
+ *  - shared workbench UI layer is installed and used: acquireSharedStyle (single shared stylesheet) + PageShell/PageHeader/PageBody
  *  - no legacy header classes, no nkb-footer/nwm-footer, no iframe
  */
 import { readdir, readFile, stat } from 'node:fs/promises'
@@ -107,10 +107,13 @@ export async function checkPluginUi({ pluginDir, sharedDir }) {
       readFile(sharedCssPath, 'utf8'),
       readFile(sharedApiPath, 'utf8'),
     ])
-    for (const exportName of ['PageShell', 'PageHeader', 'PageBody', 'Select', 'SideSheet', 'SHARED_CSS']) {
+    for (const exportName of ['PageShell', 'PageHeader', 'PageBody', 'Select', 'SideSheet', 'SHARED_CSS', 'acquireSharedStyle']) {
       if (!new RegExp(`export (function|const) ${exportName}\\b`).test(sharedUi)) {
         errors.push(`Shared ui.tsx is missing export ${exportName} (incompatible or partial shared layer: ${shared})`)
       }
+    }
+    if (!sharedUi.includes('data-workbench-ui-shared')) {
+      errors.push('Shared ui.tsx is missing acquireSharedStyle() DOM singleton markers (data-workbench-ui-shared / data-refs)')
     }
     if (!sharedUi.includes('role="listbox"') || !sharedUi.includes('data-wb-option={option.value}')) {
       errors.push('Shared ui.tsx does not look like the v3 custom Select (role="listbox" / data-wb-option missing)')
@@ -188,8 +191,11 @@ export async function checkPluginUi({ pluginDir, sharedDir }) {
   for (const component of ['PageShell', 'PageHeader', 'PageBody']) {
     if (!new RegExp(`\\b${component}\\b`).test(allTsx)) errors.push(`Client TSX never uses shared ${component}`)
   }
-  if (!/\bSHARED_CSS\b/.test(allTs)) {
-    errors.push('Client sources never inject SHARED_CSS (shared tokens.css text must be bundled with plugin CSS)')
+  if (!/\bacquireSharedStyle\b/.test(allTs)) {
+    errors.push('Client sources never call acquireSharedStyle(); shared styles must be acquired once before appending plugin CSS')
+  }
+  if (/\bSHARED_CSS\b/.test(allTs)) {
+    errors.push('Client sources still reference SHARED_CSS; use acquireSharedStyle() so each plugin does not re-inject the shared stylesheet (later plugins would override earlier plugins\' CSS)')
   }
   if (/\bSelectField\b/.test(allTs)) {
     errors.push('Legacy SelectField is removed in UI v3; use the shared Select combobox')
